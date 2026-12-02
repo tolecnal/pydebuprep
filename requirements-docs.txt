@@ -16,13 +16,13 @@ pygments==2.21.0
     # via zensical
 pymdown-extensions==12.3
     # via zensical
-pyyaml==6.0.3
+pyyaml==6.0.4
     # via
     #   pymdown-extensions
     #   zensical
 tomli==2.5.0
     # via zensical
-zensical==0.1.2
+zensical==0.1.3
     # via -r requirements-docs.in
-zensical-ui==0.0.42
+zensical-ui==0.0.43
     # via zensical
