@@ -1,3 +1,25 @@
+pydebuprep (0.17.2) unstable; urgency=medium
+
+  * Fewer false warnings after an upgrade, in systemd-failed and
+    systemd-critical-services:
+    - SSH that Ubuntu 22.10 and later start through ssh.socket is no longer
+      reported as stopped, disabled and not listening. It still is when the
+      socket is down.
+    - systemd's own services that the new release no longer has, such as
+      systemd-update-utmp.service on Debian 13 and Ubuntu 26.04, are
+      information, and no service that is gone is suggested to be enabled.
+    - Services of systemd that run only on the first boot after an update, such
+      as ldconfig.service, aren't reported when they had nothing to do.
+  * journal-errors is skipped without root on Ubuntu 26.04, where it used to
+    end in an error and make the exit code 1.
+  * Two reports that end in the same second no longer want the same file name
+    in output_dir: the second one gets a number instead of failing.
+  * The documentation says how to get debsums and needrestart on Ubuntu 26.04,
+    where apt leaves them out while upgrades are pending.
+  * The report format and the snapshots are unchanged.
+
+ -- Jostein Elvaker Haande <jehaande@gmail.com>  Fri, 18 Dec 2026 23:46:48 +0100
+
 pydebuprep (0.17.1) unstable; urgency=medium
 
   * No change to the program, its checks or the report format since 0.17.0:
