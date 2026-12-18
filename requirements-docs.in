@@ -1,3 +1,3 @@
 # Documentation site tools (Zensical). Pinned versions live in requirements-docs.txt:
-#   uv pip compile --python-version 3.12 requirements-docs.in -o requirements-docs.txt
+#   uv pip compile --python-version 3.12 --strip-extras --unsafe-package distribute requirements-docs.in -o requirements-docs.txt
 zensical
