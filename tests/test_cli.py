@@ -124,6 +124,36 @@ def test_output_file_existing_gets_timestamp(tmp_path: Path) -> None:
     assert (tmp_path / "report-20261028T120000Z.txt").exists()
 
 
+def test_reports_written_in_the_same_second_get_numbers(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # The fake clock stands still, so every run wants the same file name.
+    names = [f"pydebuprep-testhost-20261028T120000Z{n}.txt" for n in ("", "-1", "-2")]
+    for name in names:
+        assert run(["--output-dir", str(tmp_path), "--no-baseline"]) != 3
+        assert f"Report written to {tmp_path / name}" in capsys.readouterr().err
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(names)
+
+
+def test_a_planted_link_is_not_written_through(tmp_path: Path) -> None:
+    victim = tmp_path / "victim"
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "pydebuprep-testhost-20261028T120000Z.txt").symlink_to(victim)
+    assert run(["--output-dir", str(out), "--no-baseline"]) != 3
+    assert not victim.exists()
+    assert (out / "pydebuprep-testhost-20261028T120000Z-1.txt").is_file()
+
+
+def test_gives_up_when_every_name_is_taken(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr("pydebuprep.cli.MAX_SAME_NAME", 2)
+    for expected in (False, False, True):
+        assert (run(["--output-dir", str(tmp_path), "--no-baseline"]) == 3) is expected
+    assert "File exists" in capsys.readouterr().err
+
+
 def test_unwritable_output_dir_exits_3(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert run(["--output-dir", str(tmp_path / "missing"), "--no-baseline"]) == 3
     assert "pydebuprep: error:" in capsys.readouterr().err

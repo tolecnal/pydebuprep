@@ -37,7 +37,8 @@ display never makes a host look healthier than it is.
 | a timestamped file in a directory | `--output-dir DIR`, e.g. `/var/tmp/pydebuprep-web1-20261028T120000Z.html` |
 | the terminal, despite `output_dir` in the config | `-o -` |
 
-pydebuprep never overwrites an existing file.
+pydebuprep never overwrites an existing file. If the name with the timestamp is taken too,
+as when two reports end in the same second, a number is added: `…20261028T120000Z-1.html`.
 
 ## A checklist of what to fix
 

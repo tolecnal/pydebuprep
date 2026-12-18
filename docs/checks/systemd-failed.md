@@ -11,7 +11,10 @@ couldn't.
 - With a snapshot: services that were **active** or **enabled** before and aren't
   now. Two changes a release makes on purpose are told apart: SSH started through
   `ssh.socket` (Ubuntu 22.10 and later), and systemd's own services that the new
-  release no longer has, such as `systemd-update-utmp.service`.
+  release no longer has, such as `systemd-update-utmp.service`. Services of systemd
+  that run only on the first boot after `/usr` was updated (`ldconfig.service`,
+  `systemd-sysusers.service` and the like) aren't reported when systemd skipped them
+  for having nothing to do.
 
 ## Findings
 

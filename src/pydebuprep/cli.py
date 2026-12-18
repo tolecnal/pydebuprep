@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import copy
 import dataclasses
+import errno
 import os
 import sys
 from datetime import datetime, timezone
@@ -62,6 +63,7 @@ from pydebuprep.state import (
 from pydebuprep.system import System
 
 EXIT_TOOL_ERROR = 3
+MAX_SAME_NAME = 1000  # files that may share a name, told apart by a number
 COMMANDS = (
     "report",
     "convert",
@@ -380,11 +382,24 @@ def _load_baseline(
     return choice, load_snapshot(choice)
 
 
-def _write(text: str, path: Path) -> None:
+def _create(path: Path) -> tuple[int, Path]:
+    """Create PATH, or PATH with a number if it is taken: two runs can end in the same second."""
+    for n in range(MAX_SAME_NAME):
+        free = path if n == 0 else path.with_name(f"{path.stem}-{n}{path.suffix}")
+        try:
+            return os.open(free, CREATE_FLAGS, 0o600), free
+        except FileExistsError:
+            continue
+    raise FileExistsError(errno.EEXIST, os.strerror(errno.EEXIST))
+
+
+def _write(text: str, path: Path) -> Path:
+    """Write TEXT to a new file, and say which: PATH, or a numbered name next to it."""
     try:
-        fd = os.open(path, CREATE_FLAGS, 0o600)
+        fd, created = _create(path)
         with os.fdopen(fd, "w", encoding="utf-8", errors="replace") as fh:
             fh.write(text)
+        return created
     except OSError as exc:
         raise ToolError(f"cannot write {path}: {exc.strerror or exc}") from exc
 
@@ -560,8 +575,8 @@ def _write_or_print(
     if path is None:
         _print(render(report, fmt, color=color, todo=todo))
     else:
-        _write(render(report, fmt, todo=todo), path)
-        print(f"Report written to {path}", file=sys.stderr)
+        written = _write(render(report, fmt, todo=todo), path)
+        print(f"Report written to {written}", file=sys.stderr)
 
 
 def cmd_convert(args: argparse.Namespace) -> int:
