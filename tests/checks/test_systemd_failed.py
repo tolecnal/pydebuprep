@@ -115,6 +115,35 @@ def test_stopped_systemd_service_is_still_a_warning() -> None:
     assert f.severity is Severity.WARNING
 
 
+# --- services that run only on the first boot after /usr was updated ---------------------
+
+FIRST_BOOT = (
+    "ldconfig.service",
+    "systemd-hwdb-update.service",
+    "systemd-journal-catalog-update.service",
+    "systemd-sysusers.service",
+    "systemd-update-done.service",
+)
+SKIPPED = {**STOPPED, "UnitFileState": "static", "ConditionResult": "no"}
+
+
+def test_first_boot_services_that_systemd_skipped_are_not_lost() -> None:
+    assert compare([*FIRST_BOOT], dict.fromkeys(FIRST_BOOT, SKIPPED)) == []
+
+
+def test_first_boot_service_that_is_stopped_otherwise_is_a_warning() -> None:
+    # Started, or never tried: systemd didn't decide that it has nothing to do.
+    for state in ({**SKIPPED, "ConditionResult": "yes"}, {**SKIPPED, "ConditionTimestamp": ""}):
+        (f,) = compare(["ldconfig.service"], {"ldconfig.service": state})
+        assert f.severity is Severity.WARNING
+
+
+def test_other_services_skipped_by_a_condition_still_warn() -> None:
+    # Its condition may name a file that the upgrade moved.
+    (f,) = compare(["backup.service"], {"backup.service": SKIPPED})
+    assert f.severity is Severity.WARNING
+
+
 # --- SSH through a socket (Ubuntu 22.04 to 24.04) --------------------------------------
 
 SSH = {"active": ["ssh.service"], "enabled": ["ssh.service"]}

@@ -24,6 +24,16 @@ GROUP_ABOVE = 5
 # since 22.10. Only these: elsewhere a listening socket doesn't make up for a stopped
 # service (with only docker.socket, no container runs).
 ON_DEMAND = {"ssh.service": "ssh.socket"}
+# Services of systemd that run on the first boot after /usr was updated
+# (ConditionNeedsUpdate=) and have nothing to do on the others. Only these: another unit's
+# condition may name a file the upgrade moved, and then the service is really lost.
+FIRST_BOOT = {
+    "ldconfig.service",
+    "systemd-hwdb-update.service",
+    "systemd-journal-catalog-update.service",
+    "systemd-sysusers.service",
+    "systemd-update-done.service",
+}
 
 
 class SystemdFailedCheck(Check):
@@ -80,7 +90,8 @@ class SystemdFailedCheck(Check):
             for u in lost_active
             if enabled and u not in enabled and u.startswith("systemd-") and _gone(states, u)
         ]
-        lost_active = [u for u in lost_active if u not in on_demand and u not in dropped]
+        explained = {*on_demand, *dropped, *(u for u in lost_active if _nothing_to_do(states, u))}
+        lost_active = [u for u in lost_active if u not in explained]
         lost_enabled = [u for u in lost_enabled if u not in at_boot]
         return [
             *self._report(lost_active, "active", states),
@@ -149,3 +160,14 @@ class SystemdFailedCheck(Check):
 
 def _gone(states: dict[str, UnitState], unit: str) -> bool:
     return states.get(unit, {}).get("LoadState") == "not-found"
+
+
+def _nothing_to_do(states: dict[str, UnitState], unit: str) -> bool:
+    """Whether systemd looked at a first-boot service this boot and skipped it."""
+    state = states.get(unit, {})
+    return (
+        unit in FIRST_BOOT
+        and state.get("ActiveState") == "inactive"
+        and state.get("ConditionResult") == "no"
+        and bool(state.get("ConditionTimestamp"))  # else the condition was never looked at
+    )

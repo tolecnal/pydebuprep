@@ -169,8 +169,8 @@ instead of standard output. The directory must exist.
 .BR \-o ", " \-\-output " " \fIFILE\fR
 Write the report to
 .IR FILE .
-If it already exists, a UTC timestamp is inserted before the extension; an
-existing file is never overwritten.
+If it already exists, a UTC timestamp is inserted before the extension, and a
+number if that name is taken too; an existing file is never overwritten.
 .B \-o \-
 writes to standard output, even when the configuration sets
 .BR output_dir .
