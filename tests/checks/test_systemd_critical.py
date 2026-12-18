@@ -7,9 +7,9 @@ import pytest
 
 from fakes import FakeSystem
 from pydebuprep.checks._listeners import listening_sockets, unit_listeners
-from pydebuprep.checks._systemd import ENABLED_SERVICES
+from pydebuprep.checks._systemd import ENABLED_SERVICES, parse_show
 from pydebuprep.checks.base import Context
-from pydebuprep.checks.systemd_critical import SystemdCriticalCheck, parse_show
+from pydebuprep.checks.systemd_critical import SystemdCriticalCheck
 from pydebuprep.model import Severity, Status
 from pydebuprep.osinfo import detect_os
 from pydebuprep.runner import run_check
@@ -391,6 +391,38 @@ def test_compare_reports_lost_listeners() -> None:
         Severity.WARNING,
         "nginx.service listened on tcp/443 before the upgrade, not now",
     )
+
+
+def socket_activated_ssh(**socket: str) -> dict[str, dict[str, str]]:
+    """SSH after an upgrade from Ubuntu 22.04 to 24.04: systemd listens, sshd isn't running."""
+    return {
+        "ssh.service": unit(
+            ActiveState="inactive", UnitFileState="disabled", TriggeredBy="ssh.socket"
+        ),
+        "ssh.socket": unit(SubState="listening", **socket),
+    }
+
+
+def test_compare_port_taken_over_by_the_units_socket_is_not_lost() -> None:
+    before = SystemdCriticalCheck().collect_baseline(listener_ctx())
+    assert SystemdCriticalCheck().compare(listener_ctx(socket_activated_ssh()), before) == []
+
+
+def test_compare_port_nobody_listens_on_is_lost_despite_a_socket() -> None:
+    before = SystemdCriticalCheck().collect_baseline(listener_ctx())
+    now = listener_ctx(socket_activated_ssh(), files={"/proc/net/tcp": TCP_HEAD})
+    assert titles(SystemdCriticalCheck().compare(now, before)) == [
+        "ssh.service listened on tcp/22 before the upgrade, not now"
+    ]
+
+
+def test_compare_port_is_lost_when_the_units_socket_is_down() -> None:
+    # Something else holds the port: SSH itself doesn't answer.
+    before = SystemdCriticalCheck().collect_baseline(listener_ctx())
+    now = listener_ctx(socket_activated_ssh(ActiveState="inactive"))
+    assert titles(SystemdCriticalCheck().compare(now, before)) == [
+        "ssh.service listened on tcp/22 before the upgrade, not now"
+    ]
 
 
 def test_compare_leaves_enablement_to_systemd_failed() -> None:

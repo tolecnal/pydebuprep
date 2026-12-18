@@ -86,7 +86,8 @@ sha256sum -c SHA256SUMS && sudo apt install ./pydebuprep_${VERSION}_all.deb
 To build the package yourself, see [Development](#development).
 
 `debsums` and `needrestart` are recommended; the checks that need them are skipped
-when they're missing.
+when they're missing. With upgrades pending, apt on Ubuntu 26.04 may leave them out: run
+`sudo apt upgrade` first, or `sudo apt install debsums needrestart` afterwards.
 
 The package installs tab completion for bash
 (`/usr/share/bash-completion/completions/pydebuprep`, active when the

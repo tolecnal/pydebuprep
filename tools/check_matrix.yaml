@@ -103,6 +103,7 @@ boot-space:
 systemd-failed:
   - {what: "Units in the `failed` state", severity: critical, runs: always}
   - {what: "Services that were active or enabled and aren't now", severity: warning, runs: snapshot}
+  - {what: "SSH moved to its socket; services the new systemd dropped", severity: info, runs: snapshot}
 systemd-critical-services:
   - {what: "ssh, cron and journald exist, run and are enabled", severity: "critical / warning", runs: default-on, option: builtin}
   - {what: "Units in `required_active` run, or their socket listens", severity: "critical / warning", runs: opt-in, option: required_active}

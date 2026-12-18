@@ -43,9 +43,16 @@ Install with `apt` (not `dpkg -i`) so it pulls in `python3-yaml`.
 | `debsums` | [`debsums`](../checks/debsums.md) | that check is skipped |
 | `needrestart` | [`needrestart`](../checks/needrestart.md) | that check is skipped |
 
-Both are `Recommends:` of the package, so apt installs them by default. Other checks
-use the tool they inspect (`docker`, `pg_lsclusters`, `sshd`, …) and are skipped on
-hosts where it isn't installed.
+Both are `Recommends:` of the package, so apt installs them by default.
+
+!!! note "Ubuntu 26.04: install pending upgrades first"
+    apt on 26.04 leaves recommended packages out, and only lists them, when installing them
+    would also upgrade a package you have. Run `sudo apt update && sudo apt upgrade` before
+    installing pydebuprep, or add them afterwards with
+    `sudo apt install debsums needrestart`.
+
+Other checks use the tool they inspect (`docker`, `pg_lsclusters`, `sshd`, …) and are
+skipped on hosts where it isn't installed.
 
 ## Shell completion
 

@@ -18,6 +18,9 @@ failed units. The journal does show them.
 | warning | *N* error messages in the current boot (*M* distinct) | `journalctl -p err -b`; `journalctl -u UNIT -b` for one service. Some noise is normal — look for services you rely on and anything new since the upgrade. |
 | info | Journal only partially readable | Run as root, or add your user to the `adm` group. |
 
+Where `journalctl` may read nothing at all and fails (Ubuntu 26.04, without root or the
+`adm` group), the check is skipped.
+
 ## Commands it runs
 
 ```sh
