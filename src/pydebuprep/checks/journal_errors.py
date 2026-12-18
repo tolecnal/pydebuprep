@@ -4,7 +4,15 @@ import json
 import re
 from collections import Counter
 
-from pydebuprep.checks.base import Check, Context, Option, count, run_checked
+from pydebuprep.checks.base import (
+    Check,
+    CheckSkipped,
+    CommandFailed,
+    Context,
+    Option,
+    count,
+    run_checked,
+)
 from pydebuprep.model import Finding, Severity, truncate_evidence
 from pydebuprep.patterns import match_budget, patterns_problems
 
@@ -56,7 +64,13 @@ class JournalErrorsCheck(Check):
         self.patterns = compile_patterns(self.opt("ignore"))
 
     def run(self, ctx: Context) -> list[Finding]:
-        res = run_checked(ctx, JOURNAL, timeout=60)
+        try:
+            res = run_checked(ctx, JOURNAL, timeout=60)
+        except CommandFailed as exc:
+            # Since systemd 259 (Ubuntu 26.04) it fails when it may read no journal at all.
+            if any(h in str(exc) for h in PERMISSION_HINTS):
+                raise CheckSkipped("requires root or membership of the adm group") from None
+            raise
         counts: Counter[tuple[str, str]] = Counter()
         examples: dict[tuple[str, str], str] = {}
         ignored = 0

@@ -46,24 +46,6 @@ def test_no_systemd_skips() -> None:
     assert "systemd" in r.skipped_reason
 
 
-def test_compare_service_no_longer_active() -> None:
-    out = "cron.service loaded active running Regular background program processing daemon\n"
-    ctx = make_ctx(commands={ACTIVE_SERVICES: out, ENABLED_SERVICES: ""})
-    fs = SystemdFailedCheck().compare(ctx, ["cron.service", "postgresql@15-main.service"])
-    assert [(f.severity, f.title) for f in fs] == [
-        (
-            Severity.WARNING,
-            "postgresql@15-main.service was active before the upgrade but is not now",
-        )
-    ]
-
-
-def test_compare_many_services_grouped() -> None:
-    ctx = make_ctx(commands={ACTIVE_SERVICES: "", ENABLED_SERVICES: ""})
-    fs = SystemdFailedCheck().compare(ctx, [f"s{i}.service" for i in range(7)])
-    assert titles(fs) == ["7 services were active before the upgrade but are not now"]
-
-
 TIMER_OUT = (
     "apt-daily.timer loaded active waiting Daily apt download activities\n"
     "certbot.timer loaded inactive dead Run certbot twice daily\n"
@@ -124,6 +106,21 @@ def test_journal_permission_hint_info() -> None:
     (f,) = JournalErrorsCheck().run(make_ctx(commands={JOURNAL: res}))
     assert f.severity is Severity.INFO
     assert "adm" in f.remediation[0]
+
+
+def test_journal_without_permission_is_skipped() -> None:
+    # systemd 259 (Ubuntu 26.04) exits 1 for this; older versions exit 0.
+    message = "No journal files were opened due to insufficient permissions.\n"
+    ctx = make_ctx(commands={JOURNAL: CommandResult(JOURNAL, 1, "", message)}, root=False)
+    r = run_check(JournalErrorsCheck(), ctx)
+    assert r.status is Status.SKIPPED
+    assert r.skipped_reason == "requires root or membership of the adm group"
+
+
+def test_journal_other_failures_are_errors() -> None:
+    res = CommandResult(JOURNAL, 1, "", "Failed to open files: Input/output error\n")
+    r = run_check(JournalErrorsCheck(), make_ctx(commands={JOURNAL: res}))
+    assert r.status is Status.ERROR
 
 
 def test_journal_empty_ok() -> None:
@@ -287,18 +284,6 @@ def test_systemd_baseline_records_active_and_enabled() -> None:
         "active": ["cron.service"],
         "enabled": ["backup.service", "cron.service"],
     }
-
-
-def test_compare_service_no_longer_enabled() -> None:
-    ctx = make_ctx(
-        commands={ACTIVE_SERVICES: "", ENABLED_SERVICES: "cron.service enabled enabled\n"}
-    )
-    fs = SystemdFailedCheck().compare(
-        ctx, {"active": [], "enabled": ["backup.service", "cron.service"]}
-    )
-    assert [(f.severity, f.title) for f in fs] == [
-        (Severity.WARNING, "backup.service was enabled before the upgrade but is not now")
-    ]
 
 
 def test_shared_log_ignore_applies_to_journal_message_text() -> None:

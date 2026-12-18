@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from pydebuprep.checks._listeners import listening_sockets, unit_listeners
+from pydebuprep.checks._systemd import unit_states
 from pydebuprep.checks.base import CommandFailed, Context, Option, run_checked
 from pydebuprep.model import Finding, Severity, truncate_evidence
 
@@ -165,8 +166,6 @@ def unversioned(name: str) -> str:
 
 def unit_ports(ctx: Context, unit: str) -> list[str]:
     """The ports UNIT's processes listen on; empty unless root and the unit is active."""
-    from pydebuprep.checks.systemd_critical import unit_states  # avoids an import cycle
-
     if not ctx.is_root:
         return []  # other users' /proc/<pid>/fd links can't be read
     state = unit_states(ctx, [unit]).get(unit, {})

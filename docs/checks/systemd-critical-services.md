@@ -61,6 +61,9 @@ then flags:
 | warning | *unit* existed before the upgrade and is gone |
 | warning | *unit* listened on *tcp/443, …* before the upgrade, not now |
 
+A port that the unit's own active socket took over, as `ssh.socket` does on Ubuntu 22.10
+and later, isn't lost.
+
 Services that were enabled or running before and aren't now are reported by
 [`systemd-failed`](systemd-failed.md).
 

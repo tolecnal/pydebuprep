@@ -2,28 +2,25 @@ from __future__ import annotations
 
 import fnmatch
 import re
-from collections.abc import Sequence
 from typing import Any
 
 from pydebuprep.checks._listeners import listening_sockets, unit_listeners
-from pydebuprep.checks._systemd import ENABLED_SERVICES, run_systemctl, unit_rows
-from pydebuprep.checks.base import Check, CommandFailed, Context, Option
+from pydebuprep.checks._systemd import (
+    ENABLED_SERVICES,
+    ENABLED_STATES,
+    UnitState,
+    queryable,
+    run_systemctl,
+    template,
+    unit_rows,
+    unit_states,
+)
+from pydebuprep.checks.base import Check, Context, Option
 from pydebuprep.model import Finding, Severity
-from pydebuprep.system import MAX_UNITS, SHOW_UNITS, UNIT_NAME
 
 BUILTIN = ("ssh.service", "cron.service", "systemd-journald.service")
-# Unit file states that satisfy "enabled": static, generated and alias units can't be
-# enabled, and indirect ones are enabled through another unit.
-ENABLED_STATES = {"enabled", "enabled-runtime", "static", "indirect", "generated", "alias"}
 TRANSITIONAL = {"activating", "deactivating", "reloading"}
 PROCESS_NOTE = "An active unit shows the process is running, not that the service works."
-
-UnitState = dict[str, str]
-
-
-def plain_unit(name: str) -> bool:
-    return not name.startswith("-") and bool(UNIT_NAME.match(name))
-
 
 # NAME[@INSTANCE].TYPE, as systemd accepts it (max 255 characters).
 UNIT_FORMAT = re.compile(
@@ -34,46 +31,6 @@ UNIT_FORMAT = re.compile(
 
 def well_formed(name: str) -> bool:
     return len(name) <= 255 and not name.startswith("-") and bool(UNIT_FORMAT.fullmatch(name))
-
-
-def template(name: str) -> bool:
-    """A template such as getty@.service: `systemctl show` rejects it, aborting the call."""
-    return "@." in name
-
-
-def queryable(name: str) -> bool:
-    return plain_unit(name) and not template(name)
-
-
-def parse_show(text: str) -> list[UnitState]:
-    """`systemctl show` output for several units: one KEY=VALUE block per unit, in order."""
-    blocks: list[UnitState] = []
-    current: UnitState = {}
-    for line in text.splitlines():
-        if not line.strip():
-            if current:
-                blocks.append(current)
-                current = {}
-            continue
-        key, _, value = line.partition("=")
-        current[key] = value
-    if current:
-        blocks.append(current)
-    return blocks
-
-
-def unit_states(ctx: Context, units: Sequence[str]) -> dict[str, UnitState]:
-    """Properties of each unit, keyed by the name asked for (an alias keeps its name)."""
-    states: dict[str, UnitState] = {}
-    for start in range(0, len(units), MAX_UNITS):
-        chunk = list(units[start : start + MAX_UNITS])
-        blocks = parse_show(run_systemctl(ctx, (*SHOW_UNITS, *chunk)).stdout)
-        if not blocks:
-            return {}  # no output at all: nothing is known about any unit
-        if len(blocks) != len(chunk):
-            raise CommandFailed(f"systemctl show returned {len(blocks)} units for {len(chunk)}")
-        states.update(zip(chunk, blocks, strict=True))
-    return states
 
 
 def _words(state: UnitState, key: str) -> list[str]:
@@ -270,6 +227,12 @@ class SystemdCriticalCheck(Check):
             if st.get("ActiveState") == "active"
         }
 
+    def _socket_listens(self, ctx: Context, state: UnitState) -> bool:
+        related = self._related(ctx, [state])
+        return any(
+            related.get(t, {}).get("ActiveState") == "active" for t in _words(state, "TriggeredBy")
+        )
+
     def compare(self, ctx: Context, before: Any) -> list[Finding]:
         if not isinstance(before, dict):
             return []
@@ -314,6 +277,9 @@ class SystemdCriticalCheck(Check):
         if ctx.is_root:
             for u, ports in heard.items():
                 lost = sorted(set(ports) - set(listening.get(u, [])))
+                if lost and self._socket_listens(ctx, now.get(u, {})):
+                    # systemd holds the port now, and starts the unit on a connection.
+                    lost = sorted(set(lost) - set(listening_sockets(ctx.system).values()))
                 if lost:
                     findings.append(
                         Finding(
